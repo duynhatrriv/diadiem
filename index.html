@@ -14,6 +14,7 @@
 <title>Địa Điểm Của Tôi — NGUYỄN VĂN DUY NHẤT</title>
 <!-- SheetJS (tùy chọn cho nạp/xuất .xlsx, tải defer để không bao giờ chặn mở app khi Offline) -->
 <script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
 <style>
   :root {
     --primary: #1a73e8;
@@ -680,6 +681,86 @@
     .form-grid { grid-template-columns: 1fr; }
     .card { padding: 13px 12px; }
   }
+
+  /* =====================================================================
+     SUPABASE CLOUD SYNC BUTTON & MODAL
+     ===================================================================== */
+  .topbar-cloud-btn {
+    position: relative;
+    height: 35px; padding: 0 10px; border-radius: 9px;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+    cursor: pointer; flex-shrink: 0; transition: all 0.15s ease;
+  }
+  .topbar-cloud-btn:hover { background: var(--bg); }
+  .topbar-cloud-btn .cloud-ico { display: none; flex-shrink: 0; }
+  .topbar-cloud-btn .cloud-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; flex-shrink: 0;
+  }
+  .topbar-cloud-btn.is-synced {
+    background: var(--green-light); border-color: rgba(16, 185, 129, 0.45); color: var(--green);
+  }
+  .topbar-cloud-btn.is-synced .cloud-dot {
+    background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+  }
+  .topbar-cloud-btn.is-pending {
+    background: #fffbeb; border-color: #f59e0b; color: #b45309;
+  }
+  .topbar-cloud-btn.is-pending .cloud-dot { background: #f59e0b; }
+  .topbar-cloud-btn.is-syncing {
+    background: #eff6ff; border-color: #60a5fa; color: #1d4ed8;
+  }
+  .topbar-cloud-btn.is-syncing .cloud-dot { background: #3b82f6; }
+  .topbar-cloud-btn.is-error {
+    background: var(--red-light); border-color: rgba(217, 48, 37, 0.45); color: var(--red);
+  }
+  .topbar-cloud-btn.is-error .cloud-dot { background: var(--red); }
+  .topbar-cloud-btn .cloud-mob-badge { display: none; }
+
+  body.dark-mode .topbar-cloud-btn.is-pending {
+    background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.5); color: #fcd34d;
+  }
+  body.dark-mode .topbar-cloud-btn.is-syncing {
+    background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.5); color: #7dd3fc;
+  }
+
+  .pw-wrap { position: relative; display: flex; align-items: center; }
+  .pw-wrap .input { padding-right: 40px; }
+  .pw-eye {
+    position: absolute; right: 6px; width: 30px; height: 30px; border-radius: 7px;
+    border: none; background: transparent; color: var(--muted); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .pw-eye:hover { background: var(--bg); color: var(--text); }
+
+  .cloud-err-box {
+    display: none; margin-top: 10px; padding: 9px 11px; border-radius: 9px;
+    background: var(--red-light); border: 1px solid rgba(217, 48, 37, 0.35);
+    color: var(--red); font-size: 12.5px; font-weight: 600; line-height: 1.45;
+  }
+  .cloud-err-box.show { display: block; }
+
+  @media (max-width: 900px) {
+    .topbar { grid-template-columns: 78px minmax(0, 1fr) 78px !important; }
+    .topbar-cloud-btn {
+      position: absolute !important; left: 10px; top: calc(env(safe-area-inset-top) + 11px);
+      width: 35px !important; height: 35px !important; padding: 0 !important;
+      justify-content: center; border-radius: 9px; z-index: 2;
+    }
+    .topbar-cloud-btn .cloud-ico { display: block; }
+    .topbar-cloud-btn #topbarCloudLabel { display: none !important; }
+    .topbar-cloud-btn .cloud-dot {
+      position: absolute; top: 4px; right: 4px; width: 7.5px; height: 7.5px;
+      border: 1.5px solid var(--card); box-shadow: none !important;
+    }
+    .topbar-cloud-btn .cloud-mob-badge.show {
+      display: inline-flex !important; position: absolute; top: -4px; right: -4px;
+      min-width: 16px; height: 16px; padding: 0 4px; border-radius: 10px;
+      background: var(--orange); color: #fff; font-size: 9.5px; font-weight: 800;
+      align-items: center; justify-content: center; line-height: 1; border: 1.5px solid var(--card);
+    }
+  }
+
 </style>
 </head>
 <body>
@@ -704,6 +785,12 @@
     <div class="topbar-owner-name">NGUYỄN VĂN DUY NHẤT</div>
   </div>
   <div class="topbar-right">
+    <button id="topbarCloudBtn" class="topbar-cloud-btn" onclick="openCloudModal()" title="Đồng bộ Online (Supabase) & Tài khoản">
+      <svg class="cloud-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+      <span class="cloud-dot"></span>
+      <span id="topbarCloudLabel">Cloud</span>
+      <span id="topbarCloudMobBadge" class="cloud-mob-badge"></span>
+    </button>
     <button class="topbar-locate-btn" onclick="locateByGps(true)" title="Xác định vị trí đang đứng (1 chạm GPS)">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
       <span class="loc-lbl">Định vị GPS</span>
@@ -930,6 +1017,28 @@
   <section id="view-data" class="view">
     <div class="card">
       <div class="card-header">
+        <div class="card-title">0. Đồng bộ Online &amp; Lưu trữ đám mây (Supabase)</div>
+        <span id="cloudSyncBadge" class="tag tag-gray">Chế độ cục bộ</span>
+      </div>
+      <div class="pwa-status-grid">
+        <div class="pwa-stat-box"><span>Tài khoản đồng bộ</span><b id="cloudUserSummary">Chưa đăng nhập</b></div>
+        <div class="pwa-stat-box"><span>Hàng đợi Offline</span><b id="cloudQueueSummary">0 thay đổi chờ đẩy</b></div>
+        <div class="pwa-stat-box"><span>Đồng bộ gần nhất</span><b id="cloudLastSyncSummary">Chưa đồng bộ</b></div>
+        <div class="pwa-stat-box"><span>Bảng dữ liệu Cloud</span><b>my_places (DATA_VUON_CAY)</b></div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="openCloudModal()">Đăng nhập / Quản lý Cloud</button>
+        <button id="btnCloudSyncTab" type="button" class="btn btn-green btn-sm" style="display:none;" onclick="syncCloudNow({ manual: true })">Đồng bộ ngay (2 chiều)</button>
+        <button id="btnCloudPushTab" type="button" class="btn btn-purple btn-sm" style="display:none;" onclick="syncCloudNow({ manual: true, pushAll: true })">Đẩy toàn bộ lên Cloud</button>
+        <button id="btnCloudLogoutTab" type="button" class="btn btn-danger-outline btn-sm" style="display:none;" onclick="logoutCloud()">Đăng xuất</button>
+      </div>
+      <p style="font-size:12px; color:var(--muted); margin-top:10px; line-height:1.5;">
+        Dùng chung Project Supabase <b>DATA_VUON_CAY</b> (bảng riêng <code>my_places</code>, không ảnh hưởng dữ liệu vườn cây) và đã được giữ sống tự động bởi Apps Script <code>keepSupabaseAlive</code>. Khi đi ngoài đường mất sóng, mọi điểm bạn lưu vẫn ghi vào <b>Hàng đợi Offline</b> và tự đẩy lên Cloud ngay khi có mạng.
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
         <div class="card-title">1. Chế độ chạy Offline 100% (Bộ nhớ đệm PWA — sw.js)</div>
         <span id="pwaReadyBadge" class="tag tag-orange">Đang kiểm tra...</span>
       </div>
@@ -1101,6 +1210,63 @@
     <div class="modal-footer">
       <button type="button" class="btn" onclick="closeModal('modalDup')">Đóng</button>
       <button id="btnAutoCleanDup" type="button" class="btn btn-danger" onclick="deduplicateExactCoords()">Xóa bớt dòng trùng (giữ lại 1 dòng/vị trí)</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ĐỒNG BỘ ONLINE SUPABASE -->
+<div id="modalCloud" class="modal-backdrop" onclick="if(event.target===this) closeModal('modalCloud')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <h3>☁ Đồng bộ Online (Supabase)</h3>
+      <button type="button" class="btn btn-sm" onclick="closeModal('modalCloud')">Đóng</button>
+    </div>
+    <div class="modal-body">
+      <div id="cloudLoginPanel">
+        <p style="font-size:12.5px; color:var(--muted); margin-bottom:12px; line-height:1.5;">
+          Đăng nhập <b>1 lần duy nhất</b> bằng tài khoản <b>Admin</b> của app <b>Quản lý vườn cây</b> để tự động lưu và đồng bộ tất cả địa điểm giữa điện thoại và máy tính (bảng <code>my_places</code> — chỉ mình bạn đọc/ghi được).
+        </p>
+        <div class="form-grid">
+          <div class="form-group full">
+            <label for="sb_email">Email tài khoản Admin *</label>
+            <input id="sb_email" type="email" class="input" placeholder="Nhập email đăng nhập Quản lý vườn cây..." autocomplete="username" onkeydown="if(event.key==='Enter') document.getElementById('sb_password').focus()">
+          </div>
+          <div class="form-group full">
+            <label for="sb_password">Mật khẩu *</label>
+            <div class="pw-wrap">
+              <input id="sb_password" type="password" class="input" placeholder="Nhập mật khẩu..." autocomplete="current-password" onkeydown="if(event.key==='Enter') loginCloud()">
+              <button type="button" class="pw-eye" onclick="toggleCloudPwVis()" title="Hiện/ẩn mật khẩu" aria-label="Hiện/ẩn mật khẩu">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="cloudLoginError" class="cloud-err-box"></div>
+        <div style="margin-top:13px;">
+          <button id="btnCloudLoginSubmit" type="button" class="btn btn-green" style="width:100%; min-height:44px; font-size:14px;" onclick="loginCloud()">Đăng nhập &amp; Đồng bộ ngay</button>
+        </div>
+        <p style="font-size:11.5px; color:var(--muted); margin-top:10px; line-height:1.45;">
+          * Sau lần đăng nhập đầu tiên, phiên sẽ tự lưu trên máy — bạn vẫn dùng app Offline hoàn toàn khi mất sóng 4G.
+        </p>
+      </div>
+
+      <div id="cloudAccountPanel" style="display:none;">
+        <div class="pwa-status-grid">
+          <div class="pwa-stat-box"><span>Tài khoản đang dùng</span><b id="mCloudEmail">—</b></div>
+          <div class="pwa-stat-box"><span>Trạng thái đồng bộ</span><b id="mCloudState">—</b></div>
+          <div class="pwa-stat-box"><span>Hàng đợi Offline</span><b id="mCloudPending">0 thay đổi</b></div>
+          <div class="pwa-stat-box"><span>Đồng bộ gần nhất</span><b id="mCloudLastSync">—</b></div>
+        </div>
+        <div id="cloudAccountError" class="cloud-err-box" style="margin-bottom:10px;"></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btnModalSyncNow" type="button" class="btn btn-green" style="flex:1;" onclick="syncCloudNow({ manual: true })">Đồng bộ ngay</button>
+          <button type="button" class="btn btn-primary" style="flex:1;" onclick="syncCloudNow({ manual: true, pushAll: true })">Đẩy toàn bộ lên Cloud</button>
+        </div>
+        <div style="margin-top:9px; display:flex; justify-content:flex-end;">
+          <button type="button" class="btn btn-danger-outline btn-sm" onclick="logoutCloud()">Đăng xuất Cloud</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -2226,26 +2392,30 @@ async function savePlaceForm() {
   const orig = toStr(document.getElementById('p_orig').value);
   const desc = toStr(document.getElementById('p_desc').value);
 
+  let savedObj = null;
   if (editId) {
     const idx = state.places.findIndex(x => x.id === editId);
     if (idx >= 0) {
-      state.places[idx] = {
+      savedObj = {
         ...state.places[idx],
         name, lat: pair.lat, lng: pair.lng, cat, orig, desc,
         updated: todayStr()
       };
+      state.places[idx] = savedObj;
       showToast('Đã cập nhật địa điểm!', 'success');
     }
   } else {
     const newId = `U_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-    state.places.unshift({
+    savedObj = {
       id: newId, name, lat: pair.lat, lng: pair.lng, cat, orig, desc,
       updated: todayStr(), src: 'user'
-    });
+    };
+    state.places.unshift(savedObj);
     state.selectedPlaceId = newId;
-    showToast(`Đã lưu "${name}" vào máy!`, 'success');
+    showToast(`Đã lưu "${name}"!`, 'success');
   }
   await savePlaces();
+  if (savedObj) await enqueueCloudUpsert([savedObj]);
   closeModal('modalPlace');
   updateStatsUI();
   renderNearbySection();
@@ -2260,6 +2430,7 @@ async function deleteCurrentModalPlace() {
   state.places = state.places.filter(x => x.id !== id);
   if (state.selectedPlaceId === id) state.selectedPlaceId = null;
   await savePlaces();
+  await enqueueCloudDelete([id]);
   closeModal('modalPlace');
   updateStatsUI();
   renderNearbySection();
@@ -2325,21 +2496,23 @@ async function processImportFile(file) {
       return;
     }
 
+    let newlyAdded = [];
     if (mode === 'replace') {
       state.places = incoming;
       showToast(`Đã thay thế toàn bộ bằng ${incoming.length} địa điểm!`, 'success');
     } else {
-      let added = 0;
       let skipped = 0;
       incoming.forEach(item => {
         const isDup = state.places.some(p => haversineMeters(p.lat, p.lng, item.lat, item.lng) < 5);
         if (isDup) skipped++;
-        else { state.places.push(item); added++; }
+        else { state.places.push(item); newlyAdded.push(item); }
       });
-      showToast(`Đã thêm ${added} điểm mới (bỏ qua ${skipped} điểm trùng < 5 m).`, 'success');
+      showToast(`Đã thêm ${newlyAdded.length} điểm mới (bỏ qua ${skipped} điểm trùng < 5 m).`, 'success');
     }
 
     await savePlaces();
+    if (mode === 'replace') await enqueueCloudReplaceAll();
+    else if (newlyAdded.length) await enqueueCloudUpsert(newlyAdded);
     updateStatsUI();
     renderNearbySection();
     if (state.activeView === 'list') renderAllList();
@@ -2502,14 +2675,16 @@ function openDupModal() {
 async function deduplicateExactCoords() {
   const seen = new Set();
   const kept = [];
-  let removed = 0;
+  const removedIds = [];
   state.places.forEach(p => {
     const k = coordKey(p);
-    if (seen.has(k)) { removed++; }
+    if (seen.has(k)) { removedIds.push(p.id); }
     else { seen.add(k); kept.push(p); }
   });
+  const removed = removedIds.length;
   state.places = kept;
   await savePlaces();
+  if (removedIds.length) await enqueueCloudDelete(removedIds);
   closeModal('modalDup');
   updateStatsUI();
   renderNearbySection();
@@ -2522,6 +2697,7 @@ async function resetToDefaultSeed() {
   state.places = DEFAULT_PLACES.map(p => ({ ...p }));
   state.selectedPlaceId = null;
   await savePlaces();
+  await enqueueCloudReplaceAll();
   updateStatsUI();
   renderNearbySection();
   if (state.activeView === 'list') renderAllList();
@@ -2533,6 +2709,7 @@ async function clearAllPlaces() {
   state.places = [];
   state.selectedPlaceId = null;
   await savePlaces();
+  await enqueueCloudReplaceAll();
   updateStatsUI();
   renderNearbySection();
   if (state.activeView === 'list') renderAllList();
@@ -2588,9 +2765,10 @@ async function checkOfflinePwaStatus() {
     const urls = cachedReqs.map(r => r.url);
     const hasCore = urls.some(u => u.includes('index.html') || u.endsWith('/'));
     const hasXlsx = urls.some(u => u.includes('xlsx.full.min.js'));
+    const hasSb = urls.some(u => u.includes('supabase'));
 
     swEl.textContent = `Đang hoạt động (${myCacheName})`;
-    detEl.textContent = `Giao diện PWA: ${hasCore ? 'Đủ' : 'Thiếu'} • SheetJS (.xlsx): ${hasXlsx ? 'Đã lưu' : 'Chưa lưu (tùy chọn)'}`;
+    detEl.textContent = `PWA: ${hasCore ? 'Đủ' : 'Thiếu'} • Cloud SDK: ${hasSb ? 'Đã lưu' : 'Chờ mạng'} • Excel: ${hasXlsx ? 'Đã lưu' : 'Tùy chọn'}`;
     if (hasCore) {
       badge.className = 'tag tag-green';
       badge.textContent = 'Sẵn sàng Offline 100%';
@@ -2652,6 +2830,518 @@ function registerServiceWorker() {
     .catch(() => {});
 }
 
+
+/* =========================================================================
+   11B. ĐỒNG BỘ ONLINE REALTIME & HÀNG ĐỢI OFFLINE (SUPABASE — DATA_VUON_CAY)
+   ========================================================================= */
+const SUPABASE_URL = 'https://cnhxtehzqqcdcidsaqwa.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_op4N9eirASameh1nCFEULw_M7mVE0wf';
+const SUPABASE_TABLE = 'my_places';
+const LS_CLOUD_EMAIL = 'dd_sb_last_email';
+const LS_CLOUD_SYNCED_AT = 'dd_sb_last_sync';
+
+const cloud = {
+  client: null,
+  session: null,
+  user: null,
+  queue: [],
+  syncing: false,
+  lastError: '',
+  lastSyncAt: localStorage.getItem(LS_CLOUD_SYNCED_AT) || '',
+  realtimeChannel: null,
+  realtimeTimer: null,
+  flushTimer: null
+};
+
+function mapPlaceToCloudRow(p) {
+  return {
+    id: toStr(p.id),
+    name: toStr(p.name),
+    lat: Number(Number(p.lat).toFixed(6)),
+    lng: Number(Number(p.lng).toFixed(6)),
+    description: toStr(p.desc),
+    orig_name: toStr(p.orig),
+    category: toStr(p.cat),
+    updated_date: toStr(p.updated),
+    src: p.src === 'excel' ? 'excel' : 'user',
+    updated_at: new Date().toISOString()
+  };
+}
+
+function mapCloudRowToPlace(r) {
+  return {
+    id: toStr(r.id),
+    name: toStr(r.name),
+    lat: Number(r.lat),
+    lng: Number(r.lng),
+    desc: toStr(r.description),
+    orig: toStr(r.orig_name),
+    cat: toStr(r.category),
+    updated: toStr(r.updated_date),
+    src: r.src === 'excel' ? 'excel' : 'user'
+  };
+}
+
+function formatCloudErrorMsg(err) {
+  const raw = (err && (err.message || err.error_description || err.details)) ? String(err.message || err.error_description || err.details) : String(err || 'Lỗi kết nối');
+  const code = err && err.code ? String(err.code) : '';
+  if (code === '42P01' || code === 'PGRST205' || raw.includes('my_places') && raw.toLowerCase().includes('not')) {
+    return 'Chưa tạo bảng my_places trên Supabase! Hãy mở SQL Editor của Project DATA_VUON_CAY và chạy đoạn SQL tạo bảng trước.';
+  }
+  if (code === '42501' || raw.toLowerCase().includes('row-level security')) {
+    return 'Tài khoản này không có quyền Admin trong bảng user_permissions. Hãy đăng nhập bằng tài khoản Admin của app Quản lý vườn cây.';
+  }
+  if (raw.toLowerCase().includes('invalid login credentials')) {
+    return 'Sai Email hoặc Mật khẩu. Vui lòng nhập đúng tài khoản Admin của app Quản lý vườn cây.';
+  }
+  if (raw.toLowerCase().includes('failed to fetch') || raw.toLowerCase().includes('network')) {
+    return 'Không kết nối được máy chủ Supabase (đang mất mạng). Thay đổi vẫn được lưu an toàn trên máy.';
+  }
+  return raw;
+}
+
+function initSupabaseSdk() {
+  if (cloud.client) return cloud.client;
+  if (typeof window.supabase === 'undefined' || !window.supabase.createClient) return null;
+  cloud.client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+  });
+  cloud.client.auth.onAuthStateChange((event, session) => {
+    if (event === 'TOKEN_REFRESHED' && session) {
+      cloud.session = session;
+      cloud.user = session.user;
+      updateCloudUI();
+    } else if (event === 'SIGNED_OUT' && navigator.onLine) {
+      cloud.session = null;
+      cloud.user = null;
+      unsubscribeCloudRealtime();
+      updateCloudUI();
+    }
+  });
+  return cloud.client;
+}
+
+async function loadCloudQueue() {
+  try {
+    if (dbInstance) {
+      const q = await dbGet('sync_queue');
+      if (Array.isArray(q)) cloud.queue = q;
+    }
+  } catch (_) {}
+}
+
+async function saveCloudQueue() {
+  try {
+    if (dbInstance) await dbSet('sync_queue', cloud.queue);
+  } catch (_) {}
+  updateCloudUI();
+}
+
+function isCloudReady() {
+  return !!(cloud.client && cloud.session && cloud.user);
+}
+
+function scheduleCloudFlush(delayMs = 350) {
+  clearTimeout(cloud.flushTimer);
+  if (!isCloudReady() || !navigator.onLine) return;
+  cloud.flushTimer = setTimeout(() => {
+    flushCloudQueue({ silent: true });
+  }, delayMs);
+}
+
+async function enqueueCloudUpsert(items) {
+  if (!Array.isArray(items) || !items.length) return;
+  const hasReplace = cloud.queue.some(q => q.op === 'replace_all');
+  if (!hasReplace) {
+    items.forEach(it => {
+      if (!it || !it.id) return;
+      cloud.queue = cloud.queue.filter(q => q.id !== it.id);
+      cloud.queue.push({ op: 'upsert', id: it.id, item: { ...it } });
+    });
+  }
+  await saveCloudQueue();
+  scheduleCloudFlush(250);
+}
+
+async function enqueueCloudDelete(ids) {
+  if (!Array.isArray(ids) || !ids.length) return;
+  const hasReplace = cloud.queue.some(q => q.op === 'replace_all');
+  if (!hasReplace) {
+    ids.forEach(id => {
+      if (!id) return;
+      cloud.queue = cloud.queue.filter(q => q.id !== id);
+      cloud.queue.push({ op: 'delete', id });
+    });
+  }
+  await saveCloudQueue();
+  scheduleCloudFlush(250);
+}
+
+async function enqueueCloudReplaceAll() {
+  cloud.queue = [{ op: 'replace_all', ts: Date.now() }];
+  await saveCloudQueue();
+  scheduleCloudFlush(250);
+}
+
+async function pushRowsInChunks(rows) {
+  const CHUNK = 100;
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const batch = rows.slice(i, i + CHUNK);
+    const { error } = await cloud.client
+      .from(SUPABASE_TABLE)
+      .upsert(batch, { onConflict: 'id' });
+    if (error) throw error;
+  }
+}
+
+async function pushFullLocalSnapshotToCloud() {
+  const { data: existing, error: selErr } = await cloud.client
+    .from(SUPABASE_TABLE)
+    .select('id');
+  if (selErr) throw selErr;
+
+  const localIds = new Set(state.places.map(p => p.id));
+  const staleIds = (existing || []).map(r => r.id).filter(id => !localIds.has(id));
+
+  if (state.places.length) {
+    await pushRowsInChunks(state.places.map(mapPlaceToCloudRow));
+  }
+  for (let i = 0; i < staleIds.length; i += 100) {
+    const batchIds = staleIds.slice(i, i + 100);
+    const { error: delErr } = await cloud.client
+      .from(SUPABASE_TABLE)
+      .delete()
+      .in('id', batchIds);
+    if (delErr) throw delErr;
+  }
+}
+
+async function flushCloudQueue({ silent = false } = {}) {
+  if (!isCloudReady() || !navigator.onLine || cloud.syncing) return false;
+  if (!cloud.queue.length) return true;
+
+  cloud.syncing = true;
+  cloud.lastError = '';
+  updateCloudUI();
+  try {
+    const snap = [...cloud.queue];
+    const hasReplace = snap.some(q => q.op === 'replace_all');
+    if (hasReplace) {
+      await pushFullLocalSnapshotToCloud();
+    } else {
+      const upserts = snap.filter(q => q.op === 'upsert' && q.item).map(q => mapPlaceToCloudRow(q.item));
+      const deletes = snap.filter(q => q.op === 'delete' && q.id).map(q => q.id);
+      if (upserts.length) await pushRowsInChunks(upserts);
+      for (let i = 0; i < deletes.length; i += 100) {
+        const { error } = await cloud.client
+          .from(SUPABASE_TABLE)
+          .delete()
+          .in('id', deletes.slice(i, i + 100));
+        if (error) throw error;
+      }
+    }
+    // Remove only the flushed operations
+    const flushedSet = new Set(snap);
+    cloud.queue = cloud.queue.filter(q => !flushedSet.has(q));
+    cloud.lastSyncAt = new Date().toISOString();
+    try { localStorage.setItem(LS_CLOUD_SYNCED_AT, cloud.lastSyncAt); } catch (_) {}
+    await saveCloudQueue();
+    if (!silent) showToast('Đã đồng bộ thay đổi lên Supabase!', 'success');
+    return true;
+  } catch (err) {
+    console.error('flushCloudQueue error:', err);
+    cloud.lastError = formatCloudErrorMsg(err);
+    if (!silent) showToast(cloud.lastError, 'error');
+    return false;
+  } finally {
+    cloud.syncing = false;
+    updateCloudUI();
+  }
+}
+
+async function syncCloudNow({ manual = false, pushAll = false } = {}) {
+  if (!isCloudReady()) {
+    if (manual) openCloudModal();
+    return;
+  }
+  if (!navigator.onLine) {
+    if (manual) showToast('Đang mất mạng — thay đổi đã được lưu tạm trên máy và sẽ tự đẩy khi có 4G/Wi-Fi.', 'info');
+    return;
+  }
+  if (cloud.syncing) return;
+
+  cloud.syncing = true;
+  cloud.lastError = '';
+  updateCloudUI();
+
+  try {
+    // 1. Push full snapshot if requested or queued replace_all
+    const hasReplace = cloud.queue.some(q => q.op === 'replace_all');
+    if (pushAll || hasReplace) {
+      await pushFullLocalSnapshotToCloud();
+      cloud.queue = [];
+      await saveCloudQueue();
+    } else if (cloud.queue.length) {
+      // Flush pending offline ops first so local offline edits are never lost
+      const snap = [...cloud.queue];
+      const upserts = snap.filter(q => q.op === 'upsert' && q.item).map(q => mapPlaceToCloudRow(q.item));
+      const deletes = snap.filter(q => q.op === 'delete' && q.id).map(q => q.id);
+      if (upserts.length) await pushRowsInChunks(upserts);
+      for (let i = 0; i < deletes.length; i += 100) {
+        const { error } = await cloud.client.from(SUPABASE_TABLE).delete().in('id', deletes.slice(i, i + 100));
+        if (error) throw error;
+      }
+      const flushedSet = new Set(snap);
+      cloud.queue = cloud.queue.filter(q => !flushedSet.has(q));
+      await saveCloudQueue();
+    }
+
+    // 2. Pull all rows from Cloud
+    const { data, error } = await cloud.client
+      .from(SUPABASE_TABLE)
+      .select('*')
+      .order('updated_at', { ascending: false });
+    if (error) throw error;
+
+    const remoteRows = Array.isArray(data) ? data : [];
+    if (remoteRows.length === 0 && state.places.length > 0 && !pushAll) {
+      // First-time Cloud initialization: upload local embedded/saved places automatically
+      await pushRowsInChunks(state.places.map(mapPlaceToCloudRow));
+      showToast(`Đã đẩy lần đầu ${state.places.length} địa điểm lên Supabase!`, 'success');
+    } else if (remoteRows.length > 0 || pushAll) {
+      // Sort nicely: user-saved newest first, then Excel EX_001..EX_231 in order
+      const mapped = remoteRows.map(mapCloudRowToPlace);
+      mapped.sort((a, b) => {
+        if (a.src === 'user' && b.src !== 'user') return -1;
+        if (a.src !== 'user' && b.src === 'user') return 1;
+        if (a.src === 'user' && b.src === 'user') return (b.updated || '').localeCompare(a.updated || '') || b.id.localeCompare(a.id);
+        return a.id.localeCompare(b.id, 'vi', { numeric: true });
+      });
+      state.places = mapped;
+      await savePlaces();
+      updateStatsUI();
+      renderNearbySection();
+      if (state.activeView === 'list') renderAllList();
+      if (manual) {
+        showToast(pushAll ? `Đã đẩy ${state.places.length} địa điểm lên Cloud!` : `Đã đồng bộ ${state.places.length} địa điểm từ Supabase!`, 'success');
+      }
+    }
+
+    cloud.lastSyncAt = new Date().toISOString();
+    try { localStorage.setItem(LS_CLOUD_SYNCED_AT, cloud.lastSyncAt); } catch (_) {}
+  } catch (err) {
+    console.error('syncCloudNow error:', err);
+    cloud.lastError = formatCloudErrorMsg(err);
+    if (manual) showToast(cloud.lastError, 'error');
+  } finally {
+    cloud.syncing = false;
+    updateCloudUI();
+  }
+}
+
+function subscribeCloudRealtime() {
+  unsubscribeCloudRealtime();
+  if (!isCloudReady() || !navigator.onLine) return;
+  try {
+    cloud.realtimeChannel = cloud.client
+      .channel('my_places_sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: SUPABASE_TABLE }, () => {
+        clearTimeout(cloud.realtimeTimer);
+        cloud.realtimeTimer = setTimeout(() => {
+          if (!cloud.syncing && isCloudReady()) syncCloudNow({ manual: false });
+        }, 650);
+      })
+      .subscribe();
+  } catch (_) {}
+}
+
+function unsubscribeCloudRealtime() {
+  if (cloud.realtimeChannel && cloud.client) {
+    try { cloud.client.removeChannel(cloud.realtimeChannel); } catch (_) {}
+  }
+  cloud.realtimeChannel = null;
+}
+
+function toggleCloudPwVis() {
+  const inp = document.getElementById('sb_password');
+  if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+function openCloudModal() {
+  const emailEl = document.getElementById('sb_email');
+  if (emailEl && !emailEl.value) {
+    emailEl.value = localStorage.getItem(LS_CLOUD_EMAIL) || '';
+  }
+  document.getElementById('cloudLoginError').classList.remove('show');
+  updateCloudUI();
+  openModal('modalCloud');
+}
+
+async function loginCloud() {
+  const email = toStr(document.getElementById('sb_email')?.value);
+  const password = document.getElementById('sb_password')?.value || '';
+  const errBox = document.getElementById('cloudLoginError');
+  const btn = document.getElementById('btnCloudLoginSubmit');
+  errBox.classList.remove('show');
+
+  if (!email || !password) {
+    errBox.textContent = 'Vui lòng nhập đầy đủ Email và Mật khẩu.';
+    errBox.classList.add('show');
+    return;
+  }
+  if (!navigator.onLine) {
+    errBox.textContent = 'Cần có kết nối mạng (Wi-Fi / 4G) cho lần đăng nhập đầu tiên.';
+    errBox.classList.add('show');
+    return;
+  }
+  const client = initSupabaseSdk();
+  if (!client) {
+    errBox.textContent = 'Chưa tải được thư viện Supabase (hãy tải lại trang khi có mạng).';
+    errBox.classList.add('show');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Đang đăng nhập...';
+  try {
+    const { data, error } = await client.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    cloud.session = data.session;
+    cloud.user = data.user;
+    cloud.lastError = '';
+    try { localStorage.setItem(LS_CLOUD_EMAIL, email); } catch (_) {}
+    document.getElementById('sb_password').value = '';
+    updateCloudUI();
+    subscribeCloudRealtime();
+    await syncCloudNow({ manual: true });
+    if (!cloud.lastError) closeModal('modalCloud');
+  } catch (err) {
+    errBox.textContent = formatCloudErrorMsg(err);
+    errBox.classList.add('show');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Đăng nhập & Đồng bộ ngay';
+  }
+}
+
+async function logoutCloud() {
+  if (!confirm('Đăng xuất đồng bộ Cloud trên máy này? (231+ địa điểm đang có trên máy vẫn được giữ lại)')) return;
+  unsubscribeCloudRealtime();
+  try {
+    if (cloud.client) await cloud.client.auth.signOut();
+  } catch (_) {}
+  cloud.session = null;
+  cloud.user = null;
+  cloud.lastError = '';
+  updateCloudUI();
+  showToast('Đã đăng xuất Cloud — app chuyển về chế độ cục bộ.', 'info');
+}
+
+function fmtSyncTime(iso) {
+  if (!iso) return 'Chưa đồng bộ';
+  const d = new Date(iso);
+  if (isNaN(d)) return '—';
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} • ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+
+function updateCloudUI() {
+  const loggedIn = isCloudReady();
+  const pending = cloud.queue.length;
+  const topBtn = document.getElementById('topbarCloudBtn');
+  const topLbl = document.getElementById('topbarCloudLabel');
+  const mobBadge = document.getElementById('topbarCloudMobBadge');
+
+  if (topBtn) {
+    topBtn.classList.remove('is-synced', 'is-pending', 'is-syncing', 'is-error');
+    if (cloud.syncing) {
+      topBtn.classList.add('is-syncing');
+      if (topLbl) topLbl.textContent = 'Đang đồng bộ...';
+    } else if (cloud.lastError) {
+      topBtn.classList.add('is-error');
+      if (topLbl) topLbl.textContent = 'Lỗi Cloud';
+    } else if (loggedIn && pending > 0) {
+      topBtn.classList.add('is-pending');
+      if (topLbl) topLbl.textContent = `Chờ đẩy (${pending})`;
+    } else if (loggedIn) {
+      topBtn.classList.add('is-synced');
+      if (topLbl) topLbl.textContent = 'Đã đồng bộ';
+    } else {
+      if (topLbl) topLbl.textContent = 'Đăng nhập Cloud';
+    }
+  }
+  if (mobBadge) {
+    mobBadge.classList.toggle('show', loggedIn && pending > 0);
+    mobBadge.textContent = pending > 9 ? '9+' : String(pending);
+  }
+
+  // Modal panels
+  const loginPanel = document.getElementById('cloudLoginPanel');
+  const accPanel = document.getElementById('cloudAccountPanel');
+  if (loginPanel && accPanel) {
+    loginPanel.style.display = loggedIn ? 'none' : 'block';
+    accPanel.style.display = loggedIn ? 'block' : 'none';
+  }
+  const emailTxt = loggedIn ? (cloud.user.email || 'Admin') : 'Chưa đăng nhập';
+  const stateTxt = cloud.syncing
+    ? 'Đang đồng bộ...'
+    : (cloud.lastError ? 'Có lỗi kết nối / cấu hình' : (loggedIn ? (pending > 0 ? `Chờ đẩy ${pending} thay đổi` : 'Đã đồng bộ 2 chiều') : 'Chế độ cục bộ'));
+  const syncTimeTxt = fmtSyncTime(cloud.lastSyncAt);
+
+  if (document.getElementById('mCloudEmail')) document.getElementById('mCloudEmail').textContent = emailTxt;
+  if (document.getElementById('mCloudState')) document.getElementById('mCloudState').textContent = stateTxt;
+  if (document.getElementById('mCloudPending')) document.getElementById('mCloudPending').textContent = `${pending} thay đổi`;
+  if (document.getElementById('mCloudLastSync')) document.getElementById('mCloudLastSync').textContent = syncTimeTxt;
+
+  const accErr = document.getElementById('cloudAccountError');
+  if (accErr) {
+    accErr.textContent = cloud.lastError || '';
+    accErr.classList.toggle('show', !!cloud.lastError);
+  }
+
+  // Offline tab card
+  const tabBadge = document.getElementById('cloudSyncBadge');
+  if (tabBadge) {
+    if (cloud.syncing) { tabBadge.className = 'tag tag-blue'; tabBadge.textContent = 'Đang đồng bộ...'; }
+    else if (cloud.lastError) { tabBadge.className = 'tag tag-red'; tabBadge.textContent = 'Lỗi Cloud'; }
+    else if (loggedIn && pending > 0) { tabBadge.className = 'tag tag-orange'; tabBadge.textContent = `Chờ đẩy (${pending})`; }
+    else if (loggedIn) { tabBadge.className = 'tag tag-green'; tabBadge.textContent = 'Đã đồng bộ Online'; }
+    else { tabBadge.className = 'tag tag-gray'; tabBadge.textContent = 'Chế độ cục bộ'; }
+  }
+  if (document.getElementById('cloudUserSummary')) document.getElementById('cloudUserSummary').textContent = emailTxt;
+  if (document.getElementById('cloudQueueSummary')) document.getElementById('cloudQueueSummary').textContent = `${pending} thay đổi chờ đẩy`;
+  if (document.getElementById('cloudLastSyncSummary')) document.getElementById('cloudLastSyncSummary').textContent = syncTimeTxt;
+
+  ['btnCloudSyncTab', 'btnCloudPushTab', 'btnCloudLogoutTab'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = loggedIn ? 'inline-flex' : 'none';
+  });
+}
+
+async function restoreCloudSessionOnBoot() {
+  await loadCloudQueue();
+  const client = initSupabaseSdk();
+  if (!client) {
+    updateCloudUI();
+    return;
+  }
+  try {
+    const { data } = await client.auth.getSession();
+    if (data && data.session && data.session.user) {
+      cloud.session = data.session;
+      cloud.user = data.session.user;
+      updateCloudUI();
+      if (navigator.onLine) {
+        subscribeCloudRealtime();
+        syncCloudNow({ manual: false });
+      }
+      return;
+    }
+  } catch (err) {
+    console.warn('restoreCloudSessionOnBoot:', err);
+  }
+  updateCloudUI();
+}
+
 /* =========================================================================
    12. KHỞI TẠO ỨNG DỤNG
    ========================================================================= */
@@ -2669,8 +3359,24 @@ function bindDropzone() {
 window.addEventListener('scroll', () => {
   document.getElementById('backToTopBtn').classList.toggle('show', window.scrollY > 360);
 });
-window.addEventListener('online', () => { updateOnlineBanner(); if (state.userLat !== null && state.activeView === 'nearby') renderNearbySection(); });
-window.addEventListener('offline', () => { updateOnlineBanner(); if (state.userLat !== null && state.activeView === 'nearby') renderNearbySection(); });
+window.addEventListener('online', () => {
+  updateOnlineBanner();
+  if (state.userLat !== null && state.activeView === 'nearby') renderNearbySection();
+  if (isCloudReady()) {
+    subscribeCloudRealtime();
+    syncCloudNow({ manual: false });
+  }
+});
+window.addEventListener('offline', () => {
+  updateOnlineBanner();
+  unsubscribeCloudRealtime();
+  if (state.userLat !== null && state.activeView === 'nearby') renderNearbySection();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && navigator.onLine && isCloudReady()) {
+    syncCloudNow({ manual: false });
+  }
+});
 
 (async function initApp() {
   // Restore theme
@@ -2686,6 +3392,10 @@ window.addEventListener('offline', () => { updateOnlineBanner(); if (state.userL
   updateGpsHeroUI();
   renderNearbySection();
   registerServiceWorker();
+  // Chờ defer script Supabase sẵn sàng rồi tự khôi phục phiên đăng nhập
+  const bootCloud = () => restoreCloudSessionOnBoot();
+  if (typeof window.supabase !== 'undefined') bootCloud();
+  else window.addEventListener('load', bootCloud, { once: true });
 })();
 </script>
 </body>

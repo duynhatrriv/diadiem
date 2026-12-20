@@ -1,13 +1,13 @@
-/* Service Worker — Địa Điểm Của Tôi (v1 Offline-First PWA) */
-const CACHE_NAME = 'diadiem-pwa-v1';
+/* Service Worker — Địa Điểm Của Tôi (v2 Offline-First PWA + Supabase Cloud) */
+const CACHE_NAME = 'diadiem-pwa-v2';
 const CORE_LOCAL = [
   './',
   './index.html',
   './manifest.json'
 ];
-// SheetJS là tùy chọn (chỉ cần khi nạp/xuất file .xlsx — app vẫn chạy Offline 100% nếu chưa tải được)
 const CDN_LIBS = [
-  'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'
+  'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js',
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js'
 ];
 
 async function cacheOneUrl(cache, url, isLocal) {
@@ -102,10 +102,10 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
 
   const url = req.url;
-  // Bỏ qua Google Maps live traffic / embed
-  if (url.includes('maps.google.com') || url.includes('google.com/maps')) return;
+  // Không chặn traffic Google Maps & Supabase API
+  if (url.includes('maps.google.com') || url.includes('google.com/maps') || url.includes('.supabase.co')) return;
 
-  // 1. SheetJS CDN -> Cache-First
+  // 1. CDN libraries (SheetJS & Supabase) -> Cache-First
   if (CDN_LIBS.includes(url)) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async cache => {
@@ -124,7 +124,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 2. HTML Navigation -> Network-First với timeout 2.5s -> fallback Cache tức thì (không treo khi sóng yếu)
+  // 2. HTML Navigation -> Network-First (2.5s timeout) -> Cache fallback
   const reqUrlObj = new URL(url);
   const isSameOrigin = reqUrlObj.origin === self.location.origin;
   if (req.mode === 'navigate' || (isSameOrigin && (reqUrlObj.pathname.endsWith('/') || reqUrlObj.pathname.endsWith('/index.html')))) {
@@ -146,7 +146,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 3. Các file cùng origin khác -> Cache-First
+  // 3. Same-origin assets -> Cache-First
   if (isSameOrigin) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async cache => {
