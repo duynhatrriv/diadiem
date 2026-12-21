@@ -1,5 +1,5 @@
-/* Service Worker — Địa Điểm Của Tôi (v3 Offline-First PWA + Supabase Cloud) */
-const CACHE_NAME = 'diadiem-pwa-v3';
+/* Service Worker — Địa Điểm Của Tôi (v4 Offline-First PWA + Supabase Cloud) */
+const CACHE_NAME = 'diadiem-pwa-v4';
 const CORE_LOCAL = [
   './',
   './index.html',
